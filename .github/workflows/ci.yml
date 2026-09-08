@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: Lint & Type Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          pip install ruff
+          # Only install packages needed for linting (skip Agent framework deps)
+          pip install fastapi pydantic pydantic-settings loguru httpx sqlalchemy
+
+      - name: Ruff lint
+        run: ruff check app/ --select E,F,W --ignore E501
+
+  # ---- Placeholder: will be activated once tests exist ----
+  # test:
+  #   name: Tests
+  #   runs-on: ubuntu-latest
+  #   defaults:
+  #     run:
+  #       working-directory: backend
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-python@v5
+  #       with:
+  #         python-version: "3.11"
+  #     - name: Install deps
+  #       run: pip install -r requirements.txt pytest pytest-asyncio
+  #     - name: Run tests
+  #       run: pytest -v
+
+  docker:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t trip-planner-backend .
+
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile -t trip-planner-frontend .
