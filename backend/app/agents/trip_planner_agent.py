@@ -151,6 +151,23 @@ JSON 结构如下：
 
 # ============ SSE 事件类型 ============
 
+def _json_default(obj):
+    """json.dumps 的 default 钩子：序列化 Pydantic 模型等非原生类型。
+
+    done 事件的 detail 会携带 TripPlan（Pydantic 模型），
+    而 json.dumps 默认无法处理，需在此转换为可序列化对象。
+    """
+    if hasattr(obj, "model_dump"):
+        return obj.model_dump()
+    if hasattr(obj, "dict"):
+        return obj.dict()
+    # datetime 等兜底
+    try:
+        return str(obj)
+    except Exception:
+        raise TypeError(f"无法序列化对象: {type(obj).__name__}")
+
+
 class StepEvent:
     """SSE 进度事件"""
 
@@ -161,12 +178,14 @@ class StepEvent:
         self.detail = detail or {}
 
     def to_sse(self) -> str:
+        # detail 可能携带 Pydantic 模型（如 done 事件的 {"plan": TripPlan}），
+        # json.dumps 无法直接序列化，这里统一用 default= 兜底转换。
         payload = json.dumps({
             "step": self.step,
             "status": self.status,
             "message": self.message,
             "detail": self.detail,
-        }, ensure_ascii=False)
+        }, ensure_ascii=False, default=_json_default)
         return f"data: {payload}\n\n"
 
 
